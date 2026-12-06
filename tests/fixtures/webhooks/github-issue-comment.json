@@ -1,0 +1,12 @@
+{
+  "action": "created",
+  "repository": {"id": 123, "full_name": "example/demo"},
+  "issue": {"number": 42},
+  "comment": {
+    "id": 456,
+    "body": "@ai-bot plan",
+    "author_association": "COLLABORATOR",
+    "user": {"id": 789, "login": "developer", "type": "User"}
+  },
+  "sender": {"id": 789, "login": "developer", "type": "User"}
+}
