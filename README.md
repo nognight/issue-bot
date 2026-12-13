@@ -2,6 +2,8 @@
 
 An event-driven, Git-provider-agnostic and AI-agent-agnostic automation platform that turns issue and pull request comments into controlled software engineering tasks.
 
+Open [index.html](index.html) in a browser for a four-step walkthrough of the planned GitLab workflow. Choose English or 日本語 in the header, or open `index.html#ja` for Japanese. The example runs offline and posts no comments.
+
 ## Run the local preview
 
 The current implementation accepts signed GitHub issue and pull request conversation comments, queues tasks in SQLite, and generates deterministic previews for `@ai-bot plan` and `@ai-bot analyze`. The architecture below also describes planned features. The preview runtime does not call a model or check out repositories.

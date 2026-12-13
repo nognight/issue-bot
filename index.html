@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Issue Bot · A GitLab walkthrough</title>
+<style>
+* { box-sizing: border-box }
+:root { --ink:#192338; --muted:#566074; --line:#deddd7; --orange:#ff6735; --rust:#a43712 }
+body { margin:0; color:var(--ink); background:#faf9f5; font:16px/1.55 system-ui,sans-serif }
+main, header, footer { width:min(1120px,90%); margin:auto }
+header, footer, .row, .controls, .person { display:flex; align-items:center; gap:12px }
+header, footer, .controls { justify-content:space-between }
+html[lang="ja"] .copy[lang="en"],html[lang="en"] .copy[lang="ja"] { display:none }
+header { flex-wrap:wrap }
+.languages { display:flex; margin-left:auto; padding:3px; border-radius:10px; background:#ebeae6 }
+.languages a { padding:5px 12px; text-decoration:none; border-radius:8px }
+.languages [aria-current] { background:white; box-shadow:0 1px 4px #19233822 }
+:lang(ja) h1 { font-size:clamp(30px,4.6vw,58px); line-height:1.35; letter-spacing:-.025em; text-wrap:balance }
+:lang(ja) .intro p,:lang(ja) .step small,:lang(ja) .draft,:lang(ja) .comment { line-height:1.75 }
+@media(max-width:550px) {
+ header > a { width:100%; text-align:right }
+ .languages a { padding:6px 9px; font-size:13px }
+}
+header { padding:24px 0; border-bottom:1px solid var(--line) }
+.brand { font-weight:800; font-size:21px; letter-spacing:-.7px }
+.bot { width:38px; height:38px; color:var(--ink); background:var(--orange); border-radius:12px; padding:5px }
+a { color:inherit; text-underline-offset:4px; font-size:14px; font-weight:600 }
+.intro { padding:clamp(36px,5vw,68px) 0 36px; max-width:900px }
+.label { color:var(--rust); font-size:12px; font-weight:750; letter-spacing:1.6px; text-transform:uppercase }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(40px,5.4vw,72px); line-height:1.07; letter-spacing:-.055em; margin:14px 0 20px }
+.intro p { font-size:clamp(17px,1.6vw,20px); max-width:735px; color:var(--muted) }
+.walk { display:grid; grid-template-columns: 1fr 1.85fr; gap:3%; align-items:start }
+button { font:inherit; color:inherit; border:0; cursor:pointer; background:none; padding:0 }
+button:focus-visible,a:focus-visible { outline:3px solid #3458bc; outline-offset:4px }
+.steps { display:grid; gap:7px }
+.step { display:flex; text-align:left; align-items:flex-start; gap:16px; padding:17px; border:1px solid transparent; border-radius:16px }
+.num,.avatar { display:grid; place-items:center; flex:none; border-radius:50%; font-weight:700; font-size:14px; width:34px; height:34px; background:#eae9e3 }
+.step:hover { background:#f0efe9 }
+.step[aria-current] { background:#ffede3; border-color:#ffc4a9 }
+.step[aria-current] .num { background:var(--orange) }
+.step strong { display:block; font-size:18px; letter-spacing:-.4px; margin:1px 0 4px }
+.step small { display:block; color:var(--muted); font-size:15px }
+.window { border:1px solid #d6d9df; background:white; border-radius:17px; overflow:hidden; box-shadow:0 12px 30px #1923380c; font-size:15px }
+.bar { background:#f3f1f8; color:#48415e; padding:11px 16px; font-size:13px; font-weight:650; border-bottom:1px solid #ddd9e7 }
+.bar span { margin-left:auto; background:white; border:1px solid #d8d4e4; border-radius:6px; padding:2px 9px; font-size:12px }
+.workspace { display:grid; grid-template-columns:118px minmax(0,1fr); color:#29272e; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif }
+.sidebar { background:#f8f7fb; border-right:1px solid #e6e3ed; padding:17px 8px; font-size:13px }
+.sidebar div { margin:5px 0; padding:5px 8px; border-radius:5px }
+.sidebar .selected { background:#e3dffa; color:#433778; padding-left:21px; font-weight:600 }
+.thread { padding:20px; min-height:405px }
+.crumb,.time { color:#62616b; font-size:12px }
+.crumb { border-bottom:1px solid #e4e3e7; padding-bottom:10px; margin-bottom:14px }
+h2 { font-size:21px; letter-spacing:-.025em; line-height:1.25 }
+.status { color:#146344; background:#dcf5e9; font-weight:650; font-size:12px; padding:3px 10px; border-radius:16px }
+.meta { margin:10px 0 14px; color:var(--muted); font-size:13px; flex-wrap:wrap; gap:7px }
+.person { font-size:14px; font-weight:700; gap:8px; flex-wrap:wrap }
+.avatar { background:#e8e4ff; color:#523bb1 }
+.person .bot,.person .avatar { width:28px; height:28px; font-size:12px }
+.time { font-weight:400 }
+.comment { margin:6px 0 12px 36px }
+.activity { border-top:1px solid #dedde1; margin:14px 0; padding-top:12px; display:flex; justify-content:space-between; align-items:center }
+.editor,.note,.field { border:1px solid #aaa8b1; border-radius:6px; margin:5px 0 14px }
+.field,.draft,.note { padding:10px }
+.note { border-color:#dedde1; margin-top:12px }
+.tools { display:flex; gap:15px; align-items:center; padding:7px 10px; font-size:13px; background:#fafafa; border-bottom:1px solid #dedde1; border-radius:6px 6px 0 0 }
+.tools span { margin-left:auto; color:#57535f }
+.action { display:inline-block; background:#1068bf; padding:7px 14px; color:white; font-weight:600; border-radius:5px }
+.action:hover { background:#07529d }
+.callout { display:flex; align-items:center; gap:12px; font-size:13px; color:var(--rust); font-weight:600 }
+.callout .action { flex:none; outline:2px solid var(--orange); outline-offset:3px }
+.highlight { border-color:var(--orange); box-shadow:0 0 0 2px #ff673529 }
+.tag { display:inline-block; font-size:12px; padding:2px 8px; border-radius:12px; background:#f9dada; color:#8e2222 }
+code { font-size:.93em; color:#493198; background:#f0edff; border-radius:5px; padding:2px 5px; white-space:nowrap }
+ol { padding-left:20px; margin:6px 0 }
+.controls { border-top:1px solid #e6e7eb; padding:15px 24px; color:var(--muted); font-size:14px }
+.next { padding:10px 18px; background:var(--ink); color:white; font-weight:650; border-radius:9px }
+.next:hover { background:#344565 }
+footer { border-top:1px solid var(--line); margin-top:42px; padding:24px 0 36px; font-size:14px; color:var(--muted) }
+footer strong { color:var(--ink) }
+@media(max-width:1010px) {
+ .workspace { grid-template-columns:minmax(0,1fr) }
+ .sidebar { display:none }
+}
+@media(max-width:820px) {
+ .walk { grid-template-columns:1fr; gap:20px }
+ .step { padding:10px; gap:12px }
+ .thread { min-height:0; padding:18px }
+ .bar,.controls { padding:14px 18px }
+ .comment { margin-left:0 }
+ .tools { gap:10px }
+ .callout { font-size:12px }
+ .next { padding:10px 12px }
+ .brand { font-size:18px }
+ .bar { gap:7px; flex-wrap:wrap }
+}
+@media print {
+ .walk { display:block }
+ .slide[hidden] { display:block }
+ .slide { margin-bottom:20px }
+ .controls,header a { display:none }
+ .window { box-shadow:none }
+ .step,.slide { break-inside:avoid }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="bot" viewBox="0 0 32 32">
+  <path d="M16 10V5" stroke="currentColor" stroke-width="3"/>
+  <circle cx="16" cy="5" r="2.5" fill="currentColor"/>
+  <rect x="2" y="9" width="28" height="19" rx="7" fill="currentColor"/>
+  <path d="M11 16v5m10-5v5" stroke="white" stroke-linecap="round" stroke-width="3.5"/>
+ </symbol>
+</svg>
+<header>
+ <div class="row brand"><svg class="bot" aria-hidden="true"><use href="#bot"/></svg>Issue Bot</div>
+ <nav class="languages" aria-label="Language / 言語">
+  <a href="#en" lang="en">English</a>
+  <a href="#ja" lang="ja">日本語</a>
+ </nav>
+ <a href="https://github.com/nognight/issue-bot" data-ja="GitHub で見る ↗">View on GitHub ↗</a>
+</header>
+<main>
+ <section class="intro">
+  <div class="label" data-ja="GitLab での使い方（対応予定）">GitLab walkthrough · Planned feature</div>
+  <h1 data-ja="イシューから対応案へ">From issue to action plan.</h1>
+  <p data-ja="Issue Bot は、イシューのコメント欄でチームの問題解決を手伝います。会議の通知が二重に届く例で、ボットに対応案を依頼し、チームで確認するまでの流れを体験してみましょう。">Issue Bot helps your team decide how to tackle a problem right in the issue discussion. Try this example to see how a short comment could turn a bug report into a plan you can review.</p>
+ </section>
+ <div class="walk">
+  <nav class="steps" aria-label="Walkthrough steps">
+   <button class="step" aria-current="step"><span class="num">1</span><span><strong data-ja="GitLab でイシューを作成する">Create a GitLab issue</strong><small><span class="copy" lang="en">Under Plan → Issues, start a new issue. Give it a title and describe what happened. Select <b>Create issue</b>.</span><span class="copy" lang="ja">「計画」→「イシュー」から新規イシューを開き、タイトルと状況を入力して<b>「イシューを作成」</b>を選びます。</span></small></span></button>
+   <button class="step"><span class="num">2</span><span><strong data-ja="対応案を依頼する">Ask for a plan</strong><small><span class="copy" lang="en">Start a new comment with <code>@ai-bot plan</code>. Add your question and select <b>Comment</b>.</span><span class="copy" lang="ja">新しいコメントの先頭に <code>@ai-bot plan</code> と入力します。質問を続けて書き、<b>「コメント」</b>を選びます。</span></small></span></button>
+   <button class="step"><span class="num">3</span><span><strong data-ja="ボットの返信を確認する">Read the bot’s reply</strong><small data-ja="同じイシューに届いた返信を読み、提案された手順で報告した問題を解決できそうか確認します。">Look for a proposed approach in the same discussion. Check that it covers the original problem.</small></span></button>
+   <button class="step"><span class="num">4</span><span><strong data-ja="次の作業を決める">Decide what to do next</strong><small data-ja="チームで意見を出し合い、担当者を決めます。対応案を依頼するだけではコードは変更されません。">Share feedback with your team and agree on who will do the work. Asking for a plan leaves your code unchanged.</small></span></button>
+  </nav>
+  <section class="window" aria-label="Example GitLab issue">
+   <div class="bar row">
+    <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
+     <path fill="#e24329" d="M16 30 2 20Q0 18 1 15L5 2Q5 1 6 2L10 11H22L26 2Q27 1 27 2L31 15Q32 18 30 20Z"/>
+     <path fill="#fc6d26" d="M1 15 10 11 16 30 22 11 31 15 16 30Z"/>
+     <path fill="#fca326" d="M1 15 11 20 16 30 2 20ZM31 15 21 20 16 30 30 20Z"/>
+    </svg>
+    GitLab <span data-ja="操作デモ">Interactive mockup</span>
+   </div>
+   <div class="workspace">
+    <div class="sidebar" aria-hidden="true">
+     <div><b data-ja="プロジェクト">Project</b></div><div data-ja="☆ ピン留め">☆ Pinned</div><div data-ja="› &nbsp; 管理">› &nbsp; Manage</div>
+     <div>⌄ &nbsp; <b data-ja="計画">Plan</b></div><div class="selected" data-ja="イシュー">Issues</div>
+     <div data-ja="› &nbsp; コード">› &nbsp; Code</div><div data-ja="› &nbsp; ビルド">› &nbsp; Build</div><div data-ja="› &nbsp; デプロイ">› &nbsp; Deploy</div>
+    </div>
+    <div class="thread" aria-live="polite">
+     <div class="crumb">Team Calendar &nbsp; / &nbsp; <span data-ja="イシュー">Issues</span> &nbsp; / &nbsp; <b id="location" data-ja="新規イシュー">New issue</b></div>
+     <div id="issue" hidden>
+      <h2 data-ja="会議のリマインダーが二重に届く">Meeting reminders arrive twice</h2>
+      <div class="row meta"><span class="status" data-ja="オープン">Open</span> <span data-ja="Maya Chen が作成">Opened by Maya Chen</span> <span class="tag" data-ja="バグ">bug</span></div>
+      <div class="activity"><b data-ja="アクティビティ">Activity</b><span class="time" data-ja="古い順 ↓">Oldest first ↓</span></div>
+     </div>
+     <div class="slide">
+      <h2 data-ja="新規イシュー">New issue</h2>
+      <p style="margin-top:14px"><b data-ja="タイトル">Title</b></p>
+      <div class="field" data-ja="会議のリマインダーが二重に届く">Meeting reminders arrive twice</div>
+      <b data-ja="説明">Description</b>
+      <div class="editor">
+       <div class="tools" aria-hidden="true"><b>B</b><i>I</i><s>S</s> &lt;/&gt; ☷ <span data-ja="プレビュー">Preview</span></div>
+       <p class="draft" data-ja="会議の開始時刻を15時から16時に変更したところ、14時50分と15時50分の2回、通知が届きました。変更後の開始時刻の10分前にだけ通知が届くはずです。">I moved a meeting from 3 pm to 4 pm. I got reminders at 2:50 and 3:50. I expected just one reminder, ten minutes before the new start time.</p>
+      </div>
+      <div class="callout"><button class="action" data-ja="イシューを作成">Create issue</button> <span data-ja="← ここから体験">← Try it in this demo</span></div>
+     </div>
+     <div class="slide" hidden>
+      <div class="person"><span class="avatar">MC</span>Maya Chen <span class="time" data-ja="たった今">just now</span></div>
+      <p class="comment" data-ja="会議を15時から16時に変更したら、通知が2回届きました。">I moved a meeting from 3 pm to 4 pm and got two reminders.</p>
+      <b data-ja="コメントを追加">Add a comment</b>
+      <div class="editor highlight">
+       <div class="tools" aria-hidden="true"><b>B</b><i>I</i><s>S</s> &lt;/&gt; ☷ <span data-ja="プレビュー">Preview</span></div>
+       <p class="draft"><code>@ai-bot plan</code> <span data-ja="会議の時間を変更したときに通知が重複しないようにするには、どうすればよいですか？ 修正後の確認方法も教えてください。">How can we prevent duplicate reminders when a meeting moves? Please include a way to check the fix.</span></p>
+      </div>
+      <div class="callout"><button class="action" data-ja="コメント">Comment</button> <span data-ja="← 返信例を見る">← See the sample reply</span></div>
+     </div>
+     <div class="slide" hidden>
+      <div class="person"><span class="avatar">MC</span>Maya Chen <span class="time" data-ja="1分前">1 minute ago</span></div>
+      <p class="comment"><code>@ai-bot plan</code> <span data-ja="会議の時間を変更したときに通知が重複しないようにするには、どうすればよいですか？ 修正後の確認方法も教えてください。">How can we prevent duplicate reminders when a meeting moves? Please include a way to check the fix.</span></p>
+      <div class="note highlight">
+       <div class="person"><svg class="bot" aria-hidden="true"><use href="#bot"/></svg>Issue Bot <span class="time" data-ja="@ai-bot · たった今">@ai-bot · just now</span></div>
+       <div class="comment"><span data-ja="次の手順をおすすめします。">Here’s a plan for the team.</span>
+        <ol><li data-ja="テスト用の会議の時間を変更し、変更前の通知予約が残っているか確認します。">Move a test meeting and check whether the old reminder stays scheduled.</li><li data-ja="残っている場合は、時間の変更時に古い通知予約を新しいものに置き換えるよう修正します。">If it does, replace the old reminder when the time changes.</li><li data-ja="Maya さんと同じ手順を試し、15時50分にだけ通知が届くことを確認します。">Repeat Maya’s example. Confirm that only the 3:50 reminder arrives.</li></ol>
+       </div>
+       <div class="callout"><button class="action" data-ja="返信">Reply</button> <span data-ja="← 対応案を話し合う">← Discuss the plan</span></div>
+      </div>
+     </div>
+     <div class="slide" hidden>
+      <div class="person"><svg class="bot" aria-hidden="true"><use href="#bot"/></svg>Issue Bot <span class="time" data-ja="@ai-bot · 2分前">@ai-bot · 2 minutes ago</span></div>
+      <p class="comment" data-ja="…15時50分にだけ通知が届くことを確認します。">… Confirm that only the 3:50 reminder arrives.</p>
+      <div class="note highlight">
+       <div class="person"><span class="avatar">JL</span>Jordan Lee <span class="time" data-ja="1分前">1 minute ago</span></div>
+       <p class="comment" data-ja="同じ会議の時間を2回変更した場合も確認しましょう。修正は私が担当します。Maya さん、修正後に両方のケースを試してもらえますか？">Let’s also check what happens when someone moves the same meeting twice. I’ll take the fix. Maya, could you try both cases once it’s ready?</p>
+       <div class="person"><span class="avatar">MC</span>Maya Chen <span class="time" data-ja="たった今">just now</span></div>
+       <p class="comment" data-ja="はい、最後に設定した時刻の10分前にだけ通知が届くか確認します。">Yes, I’ll check that only the final reminder arrives.</p>
+      </div>
+     </div>
+    </div>
+   </div>
+   <div class="controls"><span id="progress">Step 1 of 4</span><button class="next">Next step →</button></div>
+  </section>
+ </div>
+</main>
+<footer><p><strong data-ja="現在使える機能">Available today</strong><span class="copy" lang="en"> · The local GitHub preview returns sample replies for <code>@ai-bot plan</code> and <code>@ai-bot analyze</code>. GitLab support is planned. This walkthrough runs locally and posts nothing.</span><span class="copy" lang="ja">　GitHub 向けのローカルプレビューでは、<code>@ai-bot plan</code> と <code>@ai-bot analyze</code> に対してサンプルの返信を表示します。GitLab への対応は今後の予定です。このデモはブラウザ内で動作し、実際の投稿は行いません。</span></p></footer>
+<script>
+const steps = document.querySelectorAll('.step');
+const slides = document.querySelectorAll('.slide');
+const next = document.querySelector('.next');
+let current = 0;
+let japanese = false;
+const translations = Array.from(document.querySelectorAll('[data-ja]'), el => ({
+  el, en: el.textContent, ja: el.dataset.ja
+}));
+function setLanguage() {
+  japanese = location.hash === '#ja' || (!location.hash && navigator.language.startsWith('ja'));
+  const lang = japanese ? 'ja' : 'en';
+  document.documentElement.lang = lang;
+  document.title = japanese ? 'Issue Bot · GitLab での使い方' : 'Issue Bot · A GitLab walkthrough';
+  document.querySelector('.steps').ariaLabel = japanese ? '操作手順' : 'Walkthrough steps';
+  document.querySelector('.window').ariaLabel = japanese ? 'GitLab のイシュー例' : 'Example GitLab issue';
+  document.querySelectorAll('.languages a').forEach(link => {
+    if (link.lang === lang) link.setAttribute('aria-current', 'true');
+    else link.removeAttribute('aria-current');
+  });
+  translations.forEach(item => { item.el.textContent = item[lang]; });
+  showStep(current);
+}
+window.addEventListener('hashchange', setLanguage);
+setLanguage();
+function showStep(index) {
+  current = index;
+  document.querySelector('#location').textContent = index ? '#42' : (japanese ? '新規イシュー' : 'New issue');
+  document.querySelector('#issue').hidden = index === 0;
+  steps.forEach((button, i) => {
+    if (i === index) button.setAttribute('aria-current', 'step');
+    else button.removeAttribute('aria-current');
+    slides[i].hidden = i !== index;
+  });
+  document.querySelector('#progress').textContent = japanese
+    ? 'ステップ ' + (index + 1) + ' / ' + steps.length
+    : 'Step ' + (index + 1) + ' of ' + steps.length;
+  next.textContent = index === steps.length - 1
+    ? (japanese ? '最初から ↻' : 'Start over ↻')
+    : (japanese ? '次へ →' : 'Next step →');
+}
+steps.forEach((button, i) => button.addEventListener('click', () => {
+  showStep(i);
+  document.querySelector('.window').scrollIntoView({block:'nearest'});
+}));
+document.querySelectorAll('.action').forEach(button => button.addEventListener('click', () => {
+  showStep(current + 1);
+  next.focus({preventScroll:true});
+  document.querySelector('.window').scrollIntoView({block:'nearest'});
+}));
+next.addEventListener('click', () => showStep((current + 1) % steps.length));
+</script>
+</body>
+</html>
