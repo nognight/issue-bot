@@ -40,7 +40,7 @@ curl -i http://127.0.0.1:8080/webhooks/github/local \
 3. Configure a repository webhook for **Issue comments**, select JSON, and use the same secret. Point GitHub at `/webhooks/github/local` on your HTTPS proxy. [GitHub webhook validation](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)
 4. Add `@ai-bot plan` as a collaborator with write access. The worker checks the current repository and actor IDs and verifies the actor's write permission before posting.
 
-Use `ISSUEBOT_DB` to change the SQLite file location. The default files are `issuebot-demo.db` and `issuebot.db` for demo and GitHub modes respectively. Repeated deliveries and repeated comment IDs are deduplicated. Expired tasks that were already claimed and failed publication attempts are marked `indeterminate` for manual review. GitHub comments carry an `issuebot-task` HTML marker with the task ID.
+Use `ISSUEBOT_DB` to change the SQLite file location. The default files are `issuebot-demo.db` and `issuebot.db` for demo and GitHub modes respectively. Repeated deliveries and repeated comment IDs are deduplicated. On graceful shutdown, the worker stops taking new tasks and lets the current task finish within its existing 30-second timeout. It allows another 5 seconds to save the outcome. Expired claims and failed publication attempts are marked `indeterminate` for manual review. GitHub comments carry an `issuebot-task` HTML marker with the task ID.
 
 ## 1. Overview
 

@@ -14,6 +14,8 @@ func TestParseCommand(t *testing.T) {
 		{"> @ai-bot plan", ""},
 		{"Example:\n@ai-bot plan", ""},
 		{"```\n@ai-bot plan\n```", ""},
+		{"@ai-bot\rplan", ""},
+		{"\r@ai-bot plan", ""},
 		{"@ai-bot", ""},
 		{"@ai-bot implement", ""},
 	}

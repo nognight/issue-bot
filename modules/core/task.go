@@ -55,7 +55,10 @@ type Runtime interface {
 }
 
 func ParseCommand(body, mention string) (Command, bool) {
-	line, _, _ := strings.Cut(body, "\n")
+	line := body
+	if end := strings.IndexAny(body, "\r\n"); end >= 0 {
+		line = body[:end]
+	}
 	// Tabs and four initial spaces can start Markdown code blocks.
 	trimmed := strings.TrimLeft(line, " ")
 	if len(line)-len(trimmed) >= 4 {
@@ -92,7 +95,7 @@ func (PreviewRuntime) Run(ctx context.Context, task Task) (string, error) {
 			"2. Identify the affected code and the smallest change that addresses the request.\n" +
 			"3. Reproduce the behavior, then verify the change with targeted tests.", nil
 	case Analyze:
-		return heading + "The command came from a new comment by an authorized repository collaborator. " +
+		return heading + "The command came from a new comment. " +
 			"Use the thread to collect reproduction steps, expected behavior, and relevant test output. " +
 			"This preview has no repository checkout.", nil
 	default:

@@ -27,7 +27,8 @@ func (w Worker) Run(ctx context.Context) {
 			w.Logger.Error("claim task", "error", err)
 		}
 		if task != nil {
-			w.process(ctx, *task)
+			// Stop claiming on shutdown, but let the current task finish within taskTimeout.
+			w.process(context.WithoutCancel(ctx), *task)
 			continue
 		}
 		select {
@@ -57,7 +58,7 @@ func (w Worker) process(ctx context.Context, task Task) {
 	if err != nil {
 		w.Logger.Warn("task processing error", "task_id", task.ID, "error", err)
 	}
-	// Record the outcome even when shutdown canceled processing.
+	// Record the outcome even if the task timed out.
 	finishCtx, finishCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer finishCancel()
 	if err := w.Queue.Finish(finishCtx, task.ID, state); err != nil {
